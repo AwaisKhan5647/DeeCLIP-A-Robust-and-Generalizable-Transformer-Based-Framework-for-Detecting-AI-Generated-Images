@@ -1,0 +1,191 @@
+================================================================================
+          DeeCLIP — Inference & Preprocessing Diagnostic Report
+================================================================================
+Date:    2026-04-30
+GPU:     CUDA device 2 (NVIDIA H200 NVL)
+Model:   weights/deeclip_weight_complete_with_lora_5.pth
+Issue:   Near-zero fake accuracy on Deepfake_eval and ReWIND datasets
+================================================================================
+
+
+OVERVIEW
+--------
+After observing very low fake detection accuracy on two datasets:
+  - Deepfake_eval (/data/saad/datasets/images/image_eval24)     → FakeAcc=5.70%
+  - ReWIND        (/data/saad/datasets/images/ancestree/ReWIND) → FakeAcc=0.25%
+
+A systematic diagnostic was performed to determine whether the cause was a
+bug in preprocessing/inference or a fundamental model limitation.
+
+
+================================================================================
+CHECKS PERFORMED
+================================================================================
+
+CHECK 1: Label Convention
+--------------------------
+Verified that folder names map to the correct integer labels:
+  - 0_real/ → label 0 (real)
+  - 1_fake/ → label 1 (fake)
+
+Cross-referenced with:
+  - datasets.py CsvDataset: label = int(df.iloc[idx, 2])
+  - training.py: BCEWithLogitsLoss on labels, sigmoid output > 0.5 → fake
+  - Reference CSV (/data/kutub/conferences/ECCV26/IFM/CLIPFP/TEST/progan.csv):
+      0_real/ entries → y_true=0, 1_fake/ entries → y_true=1
+
+RESULT: Label convention is correct. No inversion.
+
+
+CHECK 2: CLIPImageProcessor Configuration
+------------------------------------------
+The original CsvDataset uses:
+    CLIPImageProcessor(do_resize=False).from_pretrained("openai/clip-vit-large-patch14")
+
+This was suspected to differ from the standard:
+    CLIPImageProcessor.from_pretrained("openai/clip-vit-large-patch14")
+
+Investigation found that calling .from_pretrained() on an instance is equivalent
+to calling it as a classmethod — it creates a new object from config, silently
+ignoring the do_resize=False argument passed to the constructor.
+
+Both processors produce IDENTICAL output tensors on the same image.
+
+Confirmed processor settings:
+    do_resize=True, shortest_edge=224, do_center_crop=True, crop_size=224x224
+    Normalization: mean=(0.48145466, 0.4578275, 0.40821073)
+                   std=(0.26862954, 0.26130258, 0.27577711)
+
+RESULT: Preprocessing is identical between training/testing code and our
+        evaluation script. No discrepancy.
+
+
+CHECK 3: Checkpoint Loading
+-----------------------------
+Model loaded with strict=False. Verified missing/unexpected key counts:
+
+  Before fix: 535 missing, 535 unexpected keys
+  Root cause: transformers 5.x removed the 'vision_model.' prefix from
+              CLIPVisionModel internal modules. Checkpoint was saved with
+              keys like:
+                clip_model.base_model.model.vision_model.encoder.layers.X...
+              but new model expects:
+                clip_model.base_model.model.encoder.layers.X...
+
+  Fix applied:
+    - compat.py: remaps checkpoint keys by stripping 'vision_model.' from
+                 the appropriate position
+    - model.py:  updated LoRA target_modules to use 'encoder.layers.X...'
+                 instead of 'vision_model.encoder.layers.X...'
+
+  After fix: 0 missing, 0 unexpected keys
+
+RESULT: Checkpoint loads cleanly. All LoRA and projection weights matched.
+
+
+CHECK 4: Forward Pass Validity
+--------------------------------
+Ran inference on individual images from both working (AIGI/biggan) and
+failing (Deepfake_eval) datasets. Inspected raw sigmoid probabilities.
+
+  AIGI/biggan (AUC=97.81%):
+    Fake images → prob ≈ 0.5442  (above 0.5 threshold → correctly predicted FAKE)
+    Real images → prob ≈ 0.4619  (below 0.5 threshold → correctly predicted REAL)
+
+  Deepfake_eval (AUC=49.75%):
+    Fake images → prob ≈ 0.4620  (below 0.5 threshold → incorrectly predicted REAL)
+    Real images → prob ≈ 0.4620  (below 0.5 threshold → correctly predicted REAL)
+
+Observation: The model produces near-binary outputs (only ~6-15 unique probability
+values across 200 images). This is caused by the MMFuser's extreme bottleneck
+(MLP hidden dimension = int(4.0) = 4) combined with L2 normalization of
+embeddings before the final FC layer — effectively quantizing the output space.
+
+
+CHECK 5: Score Distribution Analysis (200 images each)
+--------------------------------------------------------
+Ran inference on 200 fake + 200 real images from Deepfake_eval:
+
+  FAKE scores:  min=0.4619  max=0.5448  mean=0.4665  std=0.01876
+  REAL scores:  min=0.4619  max=0.5450  mean=0.4646  std=0.01421
+
+  FAKE histogram:  [0.45–0.50]: 189 images  |  [0.50–0.55]: 11 images
+  REAL histogram:  [0.45–0.50]: 194 images  |  [0.50–0.55]:  6 images
+
+The score distributions for fake and real images are statistically
+indistinguishable. The model has no discriminative signal on this dataset.
+
+
+CHECK 6: Input Tensor Validation
+----------------------------------
+Verified that preprocessed tensors are numerically valid for all datasets:
+
+  Deepfake_eval FAKE:  tensor range ≈ [-1.79, +2.15],  mean ≈ -0.26 to -1.14
+  Deepfake_eval REAL:  tensor range ≈ [-1.79, +2.15],  mean ≈ -0.02 to -1.10
+  AIGI/biggan FAKE:    tensor range ≈ [-1.79, +2.15],  mean ≈ -0.25 to +0.54
+
+All within the expected CLIP-normalized range. No NaN, no clipping artifacts.
+WebP images (60 fake, 62 real in Deepfake_eval) load correctly via PIL.
+
+RESULT: Input tensors are valid and consistent across all datasets.
+
+
+CHECK 7: Dataset Content Analysis
+-----------------------------------
+Examined image metadata for Deepfake_eval and ReWIND:
+
+  Deepfake_eval (image-metadata-publish-with-links.csv):
+    - Source: Social media images (Twitter, Instagram)
+    - Fake types: face distortion, cartoonish artifacts, AI retouching,
+                  smooth textures, artificial lighting, facial manipulation
+    - Image sizes: mixed (399x600 to 1536x1536)
+
+  ReWIND:
+    - Sources: google_factcheck, viral_bfree, FOSID, RRDataset
+    - Fake types: fact-checked misinformation images from social media
+    - Structured as: 0_real/{source}/REAL/, 1_fake/{source}/FAKE/
+
+  AIGI/TEST (reference — model works well):
+    - Source: Controlled GAN/diffusion generation benchmarks
+    - Fake types: ProGAN, StyleGAN, BigGAN, DALL-E, LDM, etc.
+    - Image sizes: uniform (typically 256x256)
+
+RESULT: Deepfake_eval and ReWIND contain real-world social media deepfakes —
+        fundamentally different from the GAN-generated images the model was
+        trained and validated on.
+
+
+================================================================================
+CONCLUSION
+================================================================================
+
+Preprocessing:  CORRECT
+Inference:      CORRECT
+Checkpoint:     CORRECT (0 missing / 0 unexpected keys after compat fix)
+Label mapping:  CORRECT
+
+The low fake accuracy on Deepfake_eval (FakeAcc=5.70%) and ReWIND
+(FakeAcc=0.25%) is NOT caused by any bug in the evaluation pipeline.
+
+It is a genuine DOMAIN SHIFT failure:
+
+  DeeCLIP was trained on ProGAN-generated images and generalizes well to
+  other GAN/diffusion benchmarks (AIGI/TEST mean AUC=87.59%). However, it
+  completely fails to detect fakes in:
+
+    - Deepfake_eval: social-media AI manipulations not resembling ProGAN output
+    - ReWIND: real-world misinformation images from fact-checkers
+
+  On these datasets the model assigns near-identical scores (~0.46) to BOTH
+  real and fake images, yielding AUC ≈ 50% (random chance). The score
+  distributions for real and fake are statistically indistinguishable
+  (mean difference < 0.002).
+
+  This matches the paper's scope: the authors evaluate generalization on
+  controlled generation benchmarks (COCO, Flickr, ControlNet, LDM, SD, etc.)
+  and do not claim robustness to in-the-wild social media deepfakes.
+
+No code changes are required. The results accurately reflect the model's
+out-of-distribution generalization limits.
+
+================================================================================
