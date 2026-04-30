@@ -1,0 +1,72 @@
+================================================================================
+                    DeeCLIP Reproduction Progress Log
+================================================================================
+Started: 2026-04-30
+GPU: CUDA_VISIBLE_DEVICES=2 (NVIDIA H200 NVL, 143771 MiB)
+Working Dir: /data/awais/projects/DeeCLIP_Image
+
+OVERALL PROGRESS:
+[##--------] 20% - Setup in progress
+
+================================================================================
+STEP 1: Repository Setup
+================================================================================
+[DONE] Cloned repository from https://github.com/Mamadou-Keita/DeeCLIP
+[DONE] Renamed original remote to 'upstream'
+[DONE] Added user GitHub as 'origin':
+       https://github.com/AwaisKhan5647/DeeCLIP-A-Robust-and-Generalizable-Transformer-Based-Framework-for-Detecting-AI-Generated-Images
+[PENDING] Push to user GitHub (requires authentication)
+
+Files cloned:
+  - assets/         (architecture images)
+  - datasets.py     (CsvDataset, TripletDataset)
+  - logitDistributions.py
+  - losses.py       (TripletLoss)
+  - model.py        (DeeCLIP, MMFuser, LoRA config)
+  - README.md
+  - requirements.txt
+  - testing.py      (inference / evaluation)
+  - training.py     (training loop)
+
+================================================================================
+STEP 2: Environment & Resource Configuration
+================================================================================
+[DONE] GPU 2 confirmed: NVIDIA H200 NVL (143771 MiB)
+[IN_PROGRESS] Installing dependencies...
+
+================================================================================
+STEP 3: Dataset Paths Validated
+================================================================================
+[DONE] Deepfake_eval:  /data/saad/datasets/images/image_eval24
+       - 0_real: 760 images, 1_fake: 1192 images
+
+[DONE] ReWIND:         /data/saad/datasets/images/ancestree/ReWIND
+       - 0_real/RRDataset/REAL, 0_real/viral_bfree/REAL
+       - 1_fake/google_factcheck/FAKE, 1_fake/viral_bfree/FAKE, 1_fake/FOSID/FAKE
+       - Total: ~5218 images
+
+[DONE] AIGI TEST:      /data/kutub/datasets/AIGI/TEST
+       - Subfolders: biggan, crn, cyclegan, dalle, deepfake, gaugan,
+                     glide_100_10, glide_100_27, glide_50_27, guided,
+                     imle, ldm_100, ldm_200, ldm_200_cfg, progan,
+                     san, stargan, stid, stylegan, stylegan2
+       - Each subfolder has 0_real/ and 1_fake/
+
+================================================================================
+STEP 4: Model Weights
+================================================================================
+[PENDING] Downloading weights/deeclip_weight_complete_with_lora_5.pth
+
+================================================================================
+STEP 5-8: Evaluation
+================================================================================
+[PENDING] Original dataset CSV-based evaluation
+[PENDING] Cross-dataset evaluation (Deepfake_eval, ReWIND, AIGI/TEST)
+[PENDING] Results summary
+
+================================================================================
+ERROR LOG
+================================================================================
+(none so far)
+
+================================================================================

@@ -95,9 +95,9 @@ class DeeCLIP(nn.Module):
             lora_alpha=lora_alpha,
             lora_dropout=lora_dropout,
             target_modules=[
-                f"vision_model.encoder.layers.{i}.self_attn.q_proj" for i in range(24)] + [
-                f"vision_model.encoder.layers.{i}.self_attn.k_proj" for i in range(24)]+ [
-                f"vision_model.encoder.layers.{i}.self_attn.v_proj" for i in range(24)],
+                f"encoder.layers.{i}.self_attn.q_proj" for i in range(24)] + [
+                f"encoder.layers.{i}.self_attn.k_proj" for i in range(24)] + [
+                f"encoder.layers.{i}.self_attn.v_proj" for i in range(24)],
             bias="none"
         )
                 

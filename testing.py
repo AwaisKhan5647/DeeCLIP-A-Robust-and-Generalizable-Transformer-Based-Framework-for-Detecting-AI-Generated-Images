@@ -6,6 +6,7 @@ from tqdm import tqdm
 from datasets import CsvDataset, RandomTransforms
 import torchvision.transforms as transforms
 from model import DeeCLIP
+from compat import remap_checkpoint_keys
 from torch.utils.data import DataLoader
 import numpy as np
 
@@ -50,7 +51,9 @@ transforms_test = transforms.Compose(
 
 model = DeeCLIP(layer_indices=[1, 3, 5, 8, 10, 13, 15, 17, 19, 21, 22, 23]).to(device) #[1, 2, 3, 5, 7, 8, 10, 13, 15, 17, 19, 23]
 
-model.load_state_dict(torch.load("weights/deeclip_weight_complete_with_lora_5.pth", map_location=device), strict= False)
+state = torch.load("weights/deeclip_weight_complete_with_lora_5.pth", map_location=device)
+state = remap_checkpoint_keys(state)
+model.load_state_dict(state, strict=False)
 
 
 model.eval() 
