@@ -1,9 +1,11 @@
 ==========================================================================================
                    DeeCLIP — Results Summary
-                   Generated: 2026-04-30 12:51:07
+                   Updated:   2026-05-01
+                   Model:     weights/deeclip_weight_complete_with_lora_5.pth
+                   GPU:       CUDA device 2 (NVIDIA H200 NVL)
 ==========================================================================================
 
-## Paper Reported Results (Generalization — Trained on ProGAN)
+## 1. Paper Reported Results (Generalization — Trained on ProGAN)
 
 | Dataset        | mAcc (Paper) |
 |----------------|-------------|
@@ -22,14 +24,20 @@
 | **Overall mAcc** | **78.99%** |
 
 
-## Cross-Dataset Evaluation Results
+==========================================================================================
+## 2. Cross-Dataset Evaluation Results (Ours)
+==========================================================================================
 
 Dataset                    N_real  N_fake     AUC%     ACC%      AP%   RealAcc%   FakeAcc%   BalAcc%
 ----------------------------------------------------------------------------------------------------
+--- Out-of-Distribution (Social Media Deepfakes) ---
 Deepfake_eval                 760    1192    49.75    41.39    62.45      97.37       5.70     51.54
 ReWIND                       2438    3144    51.55    43.25    54.97      98.69       0.25     49.47
+----------------------------------------------------------------------------------------------------
+--- AIGI/TEST (GAN & Diffusion Benchmarks — 22 subsets) ---
 AIGI/biggan                  2000    2000    97.81    98.35    92.13      97.05      99.65     98.35
 AIGI/crn                     6382    6382    84.27    90.18    68.67      80.37     100.00     90.18
+AIGI/cyclegan                1321    1321    96.55    97.62    88.43      95.23     100.00     97.62
 AIGI/dalle                   1000    1000    98.27    98.35    94.24      98.10      98.60     98.35
 AIGI/deepfake                2707    2698    81.47    62.29    85.55      99.89      24.57     62.23
 AIGI/gaugan                  5000    5000    94.55    94.87    84.05      89.74     100.00     94.87
@@ -41,31 +49,39 @@ AIGI/imle                    6382    6382    84.36    90.18    68.78      80.37 
 AIGI/ldm_100                 1000    1000    98.55    98.80    94.39      98.10      99.50     98.80
 AIGI/ldm_200                 1000    1000    98.41    98.90    94.28      98.10      99.70     98.90
 AIGI/ldm_200_cfg             1000    1000    98.55    98.50    95.07      98.10      98.90     98.50
+AIGI/progan                  4000    4000   100.00   100.00   100.00     100.00     100.00    100.00
 AIGI/san                      219     219    55.66    57.53    58.57      92.24      22.83     57.53
 AIGI/stargan                 1999    1999    99.95    99.97    99.64      99.95     100.00     99.97
 AIGI/stid                     180     180    75.52    84.44    60.78      70.56      98.33     84.44
-----------------------------------------------------------------------------------------------------
-AIGI/TEST (mean)            32869   32860    87.59    87.23    84.04      93.45      81.01     87.23
-
-## Notes
-- Model: DeeCLIP with LoRA (weights/deeclip_weight_complete_with_lora_5.pth)
-- GPU: CUDA device 2 (NVIDIA H200 NVL)
-- AUC: Area Under ROC Curve (%)
-- ACC: Overall accuracy at threshold 0.5 (%)
-- AP: Average Precision (%)
-- RealAcc: Accuracy on real images only (%)
-- FakeAcc: Accuracy on fake images only (%)
-- BalAcc: Balanced accuracy = (RealAcc + FakeAcc) / 2 (%)
-==========================================================================================
-## Supplemental: Missing AIGI/TEST Subsets (nested category structure)
-## Added: 2026-05-01 09:49:54
-
-Dataset                    N_real  N_fake     AUC%     ACC%      AP%   RealAcc%   FakeAcc%   BalAcc%
-----------------------------------------------------------------------------------------------------
-AIGI/cyclegan                1321    1321    96.55    97.62    88.43      95.23     100.00     97.62
-AIGI/progan                  4000    4000   100.00   100.00   100.00     100.00     100.00    100.00
 AIGI/stylegan                5991    5991    98.79    97.80    98.98      99.92      95.68     97.80
 AIGI/stylegan2               7988    7988    99.69    99.24    99.68      99.97      98.51     99.24
 ----------------------------------------------------------------------------------------------------
-Missing 4 (mean)            19300   19300    98.76    98.66    96.77      98.78      98.55     98.66
+AIGI/TEST mean (22 subsets) 52169   52160    89.83    89.52    86.59      94.51      84.52     89.52
+==========================================================================================
+
+## 3. Metric Definitions
+
+- AUC      : Area Under ROC Curve (%)
+- ACC      : Overall accuracy at decision threshold 0.5 (%)
+- AP       : Average Precision / area under precision-recall curve (%)
+- RealAcc  : Accuracy on real images only (%)
+- FakeAcc  : Accuracy on fake/AI-generated images only (%)
+- BalAcc   : Balanced accuracy = (RealAcc + FakeAcc) / 2 (%)
+
+## 4. Key Observations
+
+- ProGAN (training domain): AUC=100.00%, BalAcc=100.00% — perfect, as expected.
+- GAN benchmarks (AIGI/TEST): mean AUC=89.83%, BalAcc=89.52% — strong generalization.
+- Best performers: progan (100%), stargan (99.97%), stylegan2 (99.24%), ldm variants (~98.8%).
+- Weakest in-domain: san (57.53%), stid (84.44%), deepfake-faces (62.23%).
+- Social media deepfakes: Deepfake_eval AUC=49.75%, ReWIND AUC=51.55% — near random chance.
+  → Confirmed domain shift (see diagnose.txt). Preprocessing and inference verified correct.
+
+## 5. Notes on Missing Subsets (cyclegan, progan, stylegan, stylegan2)
+
+These 4 subsets were initially skipped because they use a nested folder structure:
+  dataset/category/0_real/  and  dataset/category/1_fake/
+instead of the flat  dataset/0_real/  layout used by the other subsets.
+evaluate_missing.py was written to handle this and results are now merged above.
+
 ==========================================================================================
