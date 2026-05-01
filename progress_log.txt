@@ -2617,3 +2617,23 @@ OVERALL PROGRESS: [##########] 100% COMPLETE
 
 NOTE: GitHub push pending user authentication (PAT required)
 ================================================================================
+[2026-05-01 09:46:55] ======================================================================
+[2026-05-01 09:46:55] Evaluating 4 missing AIGI/TEST subsets (nested structure)
+[2026-05-01 09:46:55] ======================================================================
+[2026-05-01 09:46:55] Loading DeeCLIP model...
+[2026-05-01 09:46:57]   Checkpoint: 0 missing, 0 unexpected keys
+[2026-05-01 09:46:57] 
+[1/4] cyclegan: 1321 real, 1321 fake
+[2026-05-01 09:47:10]   RESULT AIGI/cyclegan: AUC=96.55% ACC=97.62% AP=88.43% RealAcc=95.23% FakeAcc=100.00% BalAcc=97.62%
+[2026-05-01 09:47:10] 
+[2/4] progan: 4000 real, 4000 fake
+[2026-05-01 09:47:46]   RESULT AIGI/progan: AUC=100.00% ACC=100.00% AP=100.00% RealAcc=100.00% FakeAcc=100.00% BalAcc=100.00%
+[2026-05-01 09:47:46] 
+[3/4] stylegan: 5991 real, 5991 fake
+[2026-05-01 09:48:41]   RESULT AIGI/stylegan: AUC=98.79% ACC=97.80% AP=98.98% RealAcc=99.92% FakeAcc=95.68% BalAcc=97.80%
+[2026-05-01 09:48:41] 
+[4/4] stylegan2: 7988 real, 7988 fake
+[2026-05-01 09:49:54]   RESULT AIGI/stylegan2: AUC=99.69% ACC=99.24% AP=99.68% RealAcc=99.97% FakeAcc=98.51% BalAcc=99.24%
+[2026-05-01 09:49:54] Results appended to results_summary.txt
+[2026-05-01 09:49:54] 
+Done. All 4 missing subsets evaluated.
